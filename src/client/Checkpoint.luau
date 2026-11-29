@@ -15,7 +15,15 @@ local startVillage = Areas.village(World.StartVillage)
 local current: Vector3 = if startVillage then startVillage.Spawn else Vector3.zero
 
 -- Where to restart after losing (on the ground at the village spawn).
+-- Waits until that area is loaded on this device first (Workspace
+-- streaming), so the ground there can be found.
 function Checkpoint.position(): Vector3
+	local ok, err = pcall(function()
+		Players.LocalPlayer:RequestStreamAroundAsync(current)
+	end)
+	if not ok then
+		warn(`[Checkpoint] could not load the area around the checkpoint: {err}`)
+	end
 	return Ground.at(current)
 end
 

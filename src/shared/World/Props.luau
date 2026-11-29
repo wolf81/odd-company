@@ -116,6 +116,23 @@ function Props.well(list: List, at: Vector3)
 	table.insert(list, { Name = "WellRoof", Position = at + Vector3.new(0, 4, 0), Size = Vector3.new(3.8, 0.4, 2.4), Color = Color3.fromRGB(150, 70, 50), Material = Enum.Material.Slate })
 end
 
+-- A town fountain: a wide stone basin with water, a pillar and a bowl on top.
+function Props.fountain(list: List, at: Vector3)
+	table.insert(list, { Name = "FountainBasin", Position = at, Size = Vector3.new(9, 1.4, 9), Color = C.Stone, Shape = "Cylinder", Material = Enum.Material.Cobblestone })
+	table.insert(list, { Name = "FountainWater", Position = at + Vector3.new(0, 1.4, 0), Size = Vector3.new(7.6, 0.05, 7.6), Color = Color3.fromRGB(60, 130, 200), Shape = "Cylinder", Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false })
+	table.insert(list, { Name = "FountainPillar", Position = at + Vector3.new(0, 1.4, 0), Size = Vector3.new(1.2, 2.6, 1.2), Color = C.Stone, Shape = "Cylinder", Material = Enum.Material.Cobblestone })
+	table.insert(list, { Name = "FountainBowl", Position = at + Vector3.new(0, 4, 0), Size = Vector3.new(3.2, 0.6, 3.2), Color = C.Stone, Shape = "Cylinder", Material = Enum.Material.Cobblestone })
+end
+
+-- A notice board on two posts, facing south (its text is a Sign).
+function Props.noticeBoard(list: List, at: Vector3)
+	for _, side in { -1, 1 } do
+		table.insert(list, { Name = "BoardPost", Position = at + Vector3.new(side * 1.6, 0, 0), Size = Vector3.new(0.3, 3.4, 0.3), Color = C.DarkWood, Material = Enum.Material.Wood })
+	end
+	table.insert(list, { Name = "Board", Position = at + Vector3.new(0, 1.2, 0), Size = Vector3.new(3.6, 2, 0.25), Color = C.Wood, Material = Enum.Material.WoodPlanks })
+	table.insert(list, { Name = "BoardRoof", Position = at + Vector3.new(0, 3.4, 0), Size = Vector3.new(4.2, 0.3, 0.9), Color = Color3.fromRGB(150, 70, 50), Material = Enum.Material.Slate })
+end
+
 -- A market stall facing south: counter, back wall with two swords on
 -- display, corner posts and a red-and-white striped awning. The "SHOP"
 -- sign and the prompt are added by WorldBuilder (they aren't plain Parts).

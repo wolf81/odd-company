@@ -24,6 +24,7 @@ local Party = require(script.Parent.Party)
 local Progress = require(script.Parent.Progress)
 local PlayerControl = require(script.Parent.PlayerControl)
 local TopDownCamera = require(script.Parent.TopDownCamera)
+local WorldMemory = require(script.Parent.WorldMemory)
 local BattleArena = require(script.BattleArena)
 local BattleMenu = require(script.BattleMenu)
 local BattleUI = require(script.BattleUI)
@@ -300,6 +301,7 @@ local function finish(result: BattleLogic.Result?)
 	if result == "Win" then
 		-- Gone for this session (on this client). Saving comes later.
 		for _, model in fixed do
+			WorldMemory.remember(model) -- stays gone if it streams back in
 			model:Destroy()
 		end
 	elseif result == "Lose" then

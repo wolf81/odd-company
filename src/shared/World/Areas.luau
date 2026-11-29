@@ -2,6 +2,7 @@
 -- Questions about a spot in the world: is it safe from random fights,
 -- which village is it in, and which enemies can show up there?
 
+local Highlands = require(script.Parent.Highlands)
 local WorldTypes = require(script.Parent.WorldTypes)
 local World = require(script.Parent)
 
@@ -31,7 +32,8 @@ function Areas.village(name: string): WorldTypes.Village?
 	return nil
 end
 
--- Roads (including the bridge) and villages are safe: no random fights.
+-- Roads (including the bridge), the highland paths and villages are
+-- safe: no random fights.
 function Areas.isSafe(position: Vector3): boolean
 	if Areas.villageAt(position) then
 		return true
@@ -41,7 +43,7 @@ function Areas.isSafe(position: Vector3): boolean
 			return true
 		end
 	end
-	return false
+	return Highlands.onPath(position)
 end
 
 -- Which random fights can happen at `position`: the first zone it's in,

@@ -36,6 +36,9 @@ function EnemyBuilder.spawn(data: EnemyTypes.EnemyData, floorPosition: Vector3, 
 	CollectionService:AddTag(trigger, Config.EnemyTriggerTag)
 	trigger.Parent = model
 
+	-- Streams in and out as one piece, so the client never sees half an
+	-- enemy (or a trigger without its enemy).
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Parent = parent
 	AvatarBuilder.playIdle(model, data.IdleAnimationId)
 	return model

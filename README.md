@@ -53,6 +53,8 @@ Then open the folder in VS Code and accept the recommended extensions.
 
 File names decide the script type: `Name.server.luau` = Script, `Name.client.luau` = LocalScript, `Name.luau` = ModuleScript, and a folder with `init.luau` = a ModuleScript with children.
 
+**Area loading:** Workspace streaming is on (`default.project.json`), so each player's device only loads the world around them (about 384 studs) and unloads the rest. Rules for client code are in `AGENTS.md`.
+
 **Tuning numbers** (camera, zoom, attack timing, heart speed, player stats) are all in [`src/shared/Config.luau`](src/shared/Config.luau). Each enemy has its own file in [`src/shared/Enemies/`](src/shared/Enemies/), and dodge patterns are in [`src/client/Battle/Patterns.luau`](src/client/Battle/Patterns.luau).
 
 ## Files that are not in Git

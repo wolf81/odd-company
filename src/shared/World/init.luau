@@ -4,7 +4,9 @@
 --
 -- Map (north is the top of the screen, -Z):
 --
---   +---------------- cliffs ----------------+
+--        highlands: CROSSROADS TOWN and four lands (Lands.luau)
+--                         |
+--   +---------------- cliffs ---- pass ------+
 --   |  FOREST (pines)            |           |
 --   |=========== rocky ridge === gap ========|  <- two Buildermans guard the gap
 --   |                 |                      |
@@ -17,8 +19,16 @@
 --   (west edge: thick forest)
 --
 -- Random fights can start anywhere except on roads and in villages.
+--
+-- North of the cliffs, through a pass, are the highlands: the hub town
+-- (Hub.luau) and the lands around it (Lands.luau, Highlands.luau,
+-- LandDecor.luau). They're far bigger than this world, so the game streams
+-- them: each player only has the area around them loaded.
 
 local Hamlet = require(script.Hamlet)
+local Hub = require(script.Hub)
+local LandDecor = require(script.LandDecor)
+local Lands = require(script.Lands)
 local Props = require(script.Props)
 local StartVillage = require(script.StartVillage)
 local WorldTypes = require(script.WorldTypes)
@@ -34,9 +44,11 @@ local ROADS: { WorldTypes.Rect } = {
 	{ Center = Vector2.new(0, -33), Size = Vector2.new(8, 326) },
 	-- Side road east to the hamlet.
 	{ Center = Vector2.new(40, -60), Size = Vector2.new(72, 8) },
+	-- On through the pass in the north cliffs, to the highlands.
+	{ Center = Vector2.new(Lands.PassX, -220), Size = Vector2.new(8, 48) },
 }
 
-local VILLAGES: { WorldTypes.Village } = { StartVillage, Hamlet }
+local VILLAGES: { WorldTypes.Village } = { StartVillage, Hamlet, Hub }
 
 local FIXED_ENEMIES: { WorldTypes.FixedEnemy } = {
 	-- Standing on the bridge: the only way north.
@@ -103,6 +115,11 @@ local function keepClear(x: number, z: number): boolean
 	return false
 end
 
+-- Don't block the way to the pass.
+local function nearPass(x: number, z: number): boolean
+	return math.abs(x - Lands.PassX) < 10 and z < -HALF.Y + 20
+end
+
 local decorations: { WorldTypes.Decoration } = {}
 local random = Random.new(2026)
 
@@ -112,7 +129,7 @@ local function scatter(count: number, x1: number, x2: number, z1: number, z2: nu
 	for _ = 1, count do
 		local x = random:NextNumber(x1, x2)
 		local z = random:NextNumber(z1, z2)
-		if not keepClear(x, z) then
+		if not keepClear(x, z) and not nearPass(x, z) then
 			place(Vector3.new(x, 0, z))
 		end
 	end
@@ -148,6 +165,32 @@ for x = -HALF.X + 10, HALF.X - 20, 18 do
 	end
 end
 
+for _, decoration in LandDecor do
+	table.insert(decorations, decoration)
+end
+
+-- Random fights in the highlands: each land with a Pool is a zone.
+local ZONES: { WorldTypes.EncounterZone } = {
+	-- The forest is harder: pairs are common.
+	{
+		Name = "Forest",
+		Area = FOREST,
+		Pool = {
+			{ Enemies = { "BaconGirl" }, Weight = 1 },
+			{ Enemies = { "Builderman", "BaconGirl" }, Weight = 2 },
+			{ Enemies = { "BaconGirl", "BaconGirl" }, Weight = 2 },
+		},
+	},
+}
+for _, land in Lands.Highlands.Lands do
+	local pool = land.Pool
+	if pool then
+		for _, area in land.Areas do
+			table.insert(ZONES, { Name = land.Key, Area = area, Pool = pool })
+		end
+	end
+end
+
 --------------------------------------------------------------------------
 
 local world: WorldTypes.World = {
@@ -164,6 +207,8 @@ local world: WorldTypes.World = {
 	Roads = ROADS,
 	River = RIVER,
 	Ridge = RIDGE,
+	NorthPass = { X = Lands.PassX, Width = 12 },
+	Highlands = Lands.Highlands,
 
 	Villages = VILLAGES,
 	StartVillage = StartVillage.Name,
@@ -177,18 +222,7 @@ local world: WorldTypes.World = {
 		{ Enemies = { "BaconGirl" }, Weight = 3 },
 		{ Enemies = { "Builderman", "BaconGirl" }, Weight = 1 },
 	},
-	Zones = {
-		-- The forest is harder: pairs are common.
-		{
-			Name = "Forest",
-			Area = FOREST,
-			Pool = {
-				{ Enemies = { "BaconGirl" }, Weight = 1 },
-				{ Enemies = { "Builderman", "BaconGirl" }, Weight = 2 },
-				{ Enemies = { "BaconGirl", "BaconGirl" }, Weight = 2 },
-			},
-		},
-	},
+	Zones = ZONES,
 }
 
 return world

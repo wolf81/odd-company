@@ -20,6 +20,10 @@ local Config = {
 
 	-- Undertale-style movement: walking only, no jumping.
 	AllowJumping = false,
+	-- Steepest slope (degrees) you can walk up. The hills between the
+	-- highland lands are steeper, so they work as walls: the only way from
+	-- one land to another is through the hub town.
+	MaxSlopeAngle = 30,
 
 	-- Fixed enemies (bridge, forest gate): how far (studs) around an enemy
 	-- touching starts a battle.
@@ -30,6 +34,12 @@ local Config = {
 	EnemyTriggerTag = "EnemyTrigger",
 	-- ReplicatedStorage folder with one copy of each enemy, for random fights.
 	EnemyTemplatesFolder = "EnemyTemplates",
+	-- Attribute naming one placed thing (fixed enemy, chest) so the client
+	-- can remember it was beaten / opened even after it streamed out of
+	-- view and back in as a fresh copy.
+	WorldKeyAttribute = "WorldKey",
+	-- CollectionService tag on every chest model.
+	ChestTag = "Chest",
 
 	-- Random fights (Pokémon-style) anywhere except roads and villages.
 	-- Every RandomEncounterStep studs you walk there, there's a

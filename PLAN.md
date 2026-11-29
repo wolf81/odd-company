@@ -38,6 +38,14 @@ Source material lives in `design/`:
   - Gold, sword and bandages in `src/client/Progress.luau` (this session only, no saving); top-right HUD shows them (`src/client/Hud.luau`)
   - Ground fix: everything is stood on the measured terrain surface (`src/shared/World/Ground.luau`), after waiting for new terrain to be hittable
   - Chest restyled: plank body, metal bands, gold lock, stepped lid that swings open
+- [ ] Built, **waiting for a Studio Play test** (Nov 29, 2026): **highlands and area loading**. Part of the World phase (roadmap 3), pulled forward at the owner's request before the MVP playtests
+  - Main quest written down in `design/story.md`: the Usurper, the spy, four cursed subjects, the Royal Gate. The Noob and Elliot stay a side story you can start right away
+  - **Pass** through the north cliffs (`World.NorthPass`) → **Crossroads Town** (`src/shared/World/Hub.luau`): walled hub, 140 × 110 studs, streets, plaza with fountain, market stall (same goods as the start village), inn and quest board (signs only for now), 8 cottages. Safe, and a checkpoint like the other villages
+  - **Four lands** around the hub, one gate each (`src/shared/World/Lands.luau`): Sunbaked Dunes (west, desert, oasis), Tanglewood (east, jungle, pond), Frostfang Peaks (north-west, snow, frozen lake), Greywind Tundra (north-east, tundra, icy pond). Each path ends at a camp with a landmark (ruins, temple, wizard's tower, standing stones) and an invisible `BossSpot` part; **no bosses yet**. The **Royal Gate** (north, to the castle) is closed
+  - Highland ground is generated terrain (`src/shared/World/Highlands.luau`, written by `src/server/HighlandsBuilder.luau`): gentle bumps where you walk, steep hills everywhere else. Characters can't climb slopes over `Config.MaxSlopeAngle` (30°), so the hills are the walls: lands connect only through the hub. Borders between lands blend: each spot takes the nearest land's ground with some noise, so grass breaks up into sand, snow or jungle instead of a straight line
+  - Decorations per land (`src/shared/World/LandDecor.luau`): cacti, palms, jungle trees with vines, snowy pines, ice crystals, snowmen, dead trees, rocks. `Decoration.Rotation` added for leaning parts
+  - Random fights in each land (assumed for now: Builderman and Bacon girl pools, harder in the north lands); highland paths are safe like roads
+  - **Area loading**: Workspace streaming on (`default.project.json`: radius 384 studs, unloads what's out of range). Client code made safe for it: allies are always loaded (`Persistent`), fixed enemies and chests stream as one piece (`Atomic`) and are remembered by `WorldKey` when beaten / opened (`src/client/WorldMemory.luau`), losing loads the checkpoint's area before moving you there
 - [x] Starting village with two allies (Noob, Elliot) added to the MVP (Nov 15, 2026). Steps renumbered: village and allies 10–12, rooms 2/3 now 13–14, full run 15
 - [ ] Open questions answered (see bottom)
 - [x] Step 0 tooling: Rokit, Rojo 7.7.1, Studio plugin, `default.project.json`, git repo
@@ -158,6 +166,10 @@ Don't start a phase until the previous gate is met.
 - Gravity creature: reverses gravity in the arena (favours building the dodge arena in 3D Parts later).
 
 ## Open questions
+
+- [ ] Story (`design/story.md`): who is the spy, where do they turn up later? Does the player become king or captain of the guard? What are the four subjects' battle abilities?
+- [ ] Which enemies roam each highland land? (Assumed: Builderman and Bacon girl, until new enemies are drawn.)
+- [ ] Do the shop and inn in Crossroads Town sell or do more than the start village's stall? (Assumed: same goods; the inn is just a sign for now.)
 
 - [ ] What were the combat rules from the earlier HP / attack / defence chat? Step 8 assumes `max(1, ATK - DEF)`.
 - [x] ~~Build in Studio by hand, or write scripts?~~ **Rojo + Git**: code lives in this repo and syncs into Studio.

@@ -31,6 +31,10 @@ function AllyBuilder.spawn(data: AllyTypes.AllyData, floorPosition: Vector3, par
 	prompt:SetAttribute(Config.AllyPromptAttribute, data.Id)
 	prompt.Parent = model:FindFirstChild("HumanoidRootPart")
 
+	-- Always loaded on every client: once recruited, the client moves this
+	-- model along behind the player, possibly far from the village, and it
+	-- must not be unloaded there (Workspace streaming is on).
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model.Parent = parent
 	AvatarBuilder.playIdle(model, data.IdleAnimationId)
 	return model

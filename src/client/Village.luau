@@ -12,6 +12,7 @@
 -- gold from fights and loot chests.
 -- Chests: the pizza chest gives an item; loot chests give random gold.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +26,7 @@ local Battle = require(script.Parent.Battle)
 local Dialogue = require(script.Parent.Dialogue)
 local Party = require(script.Parent.Party)
 local Progress = require(script.Parent.Progress)
+local WorldMemory = require(script.Parent.WorldMemory)
 
 local Village = {}
 
@@ -102,17 +104,35 @@ local function talkTo(ally: AllyTypes.AllyData, prompt: ProximityPrompt)
 end
 
 -- Swings a chest lid open on its back (north) bottom edge, like a hinge,
--- over a third of a second.
-local function swingOpen(lid: Model)
+-- over a third of a second (or at once with `instantly`).
+local function swingOpen(lid: Model, instantly: boolean?)
 	local boxCFrame, size = lid:GetBoundingBox()
 	local hinge = CFrame.new(boxCFrame.Position + Vector3.new(0, -size.Y / 2, -size.Z / 2))
 	local closed = lid:GetPivot()
-	local steps = 12
+	local steps = if instantly then 1 else 12
 	for i = 1, steps do
 		-- Rotating about X by a negative angle lifts the front (south) edge.
 		local angle = math.rad(-105) * i / steps
 		lid:PivotTo(hinge * CFrame.Angles(angle, 0, 0) * hinge:Inverse() * closed)
-		task.wait(0.33 / steps)
+		if not instantly then
+			task.wait(0.33 / steps)
+		end
+	end
+end
+
+-- A chest that was opened before and just streamed back in (as a fresh,
+-- closed copy): show it open again, with its prompt off.
+local function showOpened(chest: Instance)
+	if not WorldMemory.isDone(chest) then
+		return
+	end
+	local prompt = chest:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt then
+		prompt.Enabled = false
+	end
+	local lid = chest:FindFirstChild("Lid")
+	if lid and lid:IsA("Model") then
+		swingOpen(lid, true)
 	end
 end
 
@@ -121,6 +141,12 @@ end
 local function openChest(item: string?, prompt: ProximityPrompt)
 	prompt.Enabled = false -- each chest opens once
 	local chest = prompt:FindFirstAncestorWhichIsA("Model")
+	if chest and chest.Name == "Lid" then
+		chest = chest.Parent :: Model?
+	end
+	if chest then
+		WorldMemory.remember(chest)
+	end
 	local lid = chest and chest:FindFirstChild("Lid")
 	if lid and lid:IsA("Model") then
 		swingOpen(lid)
@@ -217,6 +243,10 @@ end
 
 function Village.start()
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
+	for _, chest in CollectionService:GetTagged(Config.ChestTag) do
+		showOpened(chest)
+	end
+	CollectionService:GetInstanceAddedSignal(Config.ChestTag):Connect(showOpened)
 end
 
 return Village

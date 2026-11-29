@@ -18,6 +18,7 @@ local Ground = require(ReplicatedStorage.Modules.World.Ground)
 local Placement = require(ReplicatedStorage.Modules.Placement)
 local Props = require(ReplicatedStorage.Modules.World.Props)
 local WorldTypes = require(ReplicatedStorage.Modules.World.WorldTypes)
+local HighlandsBuilder = require(script.Parent.HighlandsBuilder)
 
 local WorldBuilder = {}
 
@@ -87,7 +88,14 @@ local function buildBorders(world: WorldTypes.World, parent: Instance)
 	local decorations: { WorldTypes.Decoration } = {}
 	for name, border in world.Borders :: { [string]: WorldTypes.Border } do
 		local band = sides[name]
-		if border.Kind == "Cliff" then
+		local pass = world.NorthPass
+		if border.Kind == "Cliff" and name == "North" and pass then
+			-- Two pieces of cliff with the pass between them.
+			local west, east = pass.X - pass.Width / 2, pass.X + pass.Width / 2
+			local left, right = band.x - band.sizeX / 2, band.x + band.sizeX / 2
+			fill((left + west) / 2, band.z, west - left, band.sizeZ, -GROUND_DEPTH, border.Height or 20, Enum.Material.Rock)
+			fill((east + right) / 2, band.z, right - east, band.sizeZ, -GROUND_DEPTH, border.Height or 20, Enum.Material.Rock)
+		elseif border.Kind == "Cliff" then
 			fill(band.x, band.z, band.sizeX, band.sizeZ, -GROUND_DEPTH, border.Height or 20, Enum.Material.Rock)
 		elseif border.Kind == "Sea" then
 			-- A sandy beach on the map's edge, then water outside it.
@@ -122,8 +130,15 @@ local function buildBorders(world: WorldTypes.World, parent: Instance)
 	end
 	WorldBuilder.buildDecorations(decorations, parent)
 
-	-- Invisible walls on all four edges, whatever the border looks like.
-	invisibleWall(-half.X, -half.Y, half.X, -half.Y, parent)
+	-- Invisible walls on all four edges, whatever the border looks like
+	-- (with a gap at the pass, if there is one).
+	local pass = world.NorthPass
+	if pass then
+		invisibleWall(-half.X, -half.Y, pass.X - pass.Width / 2, -half.Y, parent)
+		invisibleWall(pass.X + pass.Width / 2, -half.Y, half.X, -half.Y, parent)
+	else
+		invisibleWall(-half.X, -half.Y, half.X, -half.Y, parent)
+	end
 	invisibleWall(-half.X, half.Y, half.X, half.Y, parent)
 	invisibleWall(-half.X, -half.Y, -half.X, half.Y, parent)
 	invisibleWall(half.X, -half.Y, half.X, half.Y, parent)
@@ -226,6 +241,117 @@ local function buildFence(village: WorldTypes.Village, parent: Instance)
 	side("East", Vector3.new(x2, 0, z1), Vector3.new(x2, 0, z2))
 end
 
+-- A floating label (BillboardGui) above `part`, readable from any side.
+local function floatingLabel(part: BasePart, text: string, height: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Label"
+	gui.Size = UDim2.fromOffset(190, 32)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = 90
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+	label.BackgroundTransparency = 0.2
+	label.Font = Enum.Font.Arcade
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 215, 80)
+	label.Parent = gui
+	gui.Parent = part
+end
+
+-- Stone town walls with towers, instead of a fence. Each gate is a gap
+-- with a beam across the top carrying its label; a Closed gate has a
+-- wooden door in it.
+local function buildWalls(village: WorldTypes.Village, walls: WorldTypes.TownWalls, parent: Instance)
+	local center, size = village.Area.Center, village.Area.Size
+	local thickness = 2
+	local dark = Color3.fromRGB(110, 108, 104)
+	local x1, x2 = center.X - size.X / 2, center.X + size.X / 2
+	local z1, z2 = center.Y - size.Y / 2, center.Y + size.Y / 2
+
+	-- One side, from its west/north end `from` to its east/south end `to`.
+	local function side(name: WorldTypes.Side, from: Vector3, to: Vector3)
+		local length = (to - from).Magnitude
+		local dir = (to - from).Unit
+		local gates: { WorldTypes.WallGate } = {}
+		for _, gate in walls.Gates do
+			if gate.Side == name then
+				table.insert(gates, gate)
+			end
+		end
+		table.sort(gates, function(a, b)
+			return a.Offset < b.Offset
+		end)
+
+		local function piece(a: number, b: number)
+			if b - a < 0.5 then
+				return
+			end
+			local mid = Ground.at(from + dir * (a + b) / 2)
+			local wall = makePart("TownWall", Vector3.new(thickness, walls.Height, b - a), CFrame.lookAt(mid, mid + dir) + Vector3.new(0, walls.Height / 2, 0), Props.Colors.Stone, parent)
+			wall.Material = Enum.Material.Cobblestone
+		end
+		local function tower(d: number)
+			local p = Ground.at(from + dir * d)
+			local t = makePart("TownTower", Vector3.new(4, walls.Height + 2, 4), CFrame.new(p + Vector3.new(0, (walls.Height + 2) / 2, 0)), dark, parent)
+			t.Material = Enum.Material.Cobblestone
+		end
+
+		local cursor = 0
+		tower(0)
+		for _, gate in gates do
+			-- Offset is from the middle of the side (sides run west to east
+			-- and north to south, so a bigger Offset is further along).
+			local middle = length / 2 + gate.Offset
+			local a, b = middle - gate.Width / 2, middle + gate.Width / 2
+			piece(cursor, a - 2)
+			tower(a - 2)
+			tower(b + 2)
+			cursor = b + 2
+
+			local top = Ground.at(from + dir * middle) + Vector3.new(0, walls.Height + 0.6, 0)
+			local beam = makePart("GateBeam", Vector3.new(thickness + 0.4, 1.2, gate.Width + 4), CFrame.lookAt(top, top + dir), dark, parent)
+			beam.Material = Enum.Material.Cobblestone
+			if gate.Closed then
+				local door = Ground.at(from + dir * middle) + Vector3.new(0, (walls.Height - 0.6) / 2, 0)
+				local blocker = makePart("ClosedGate", Vector3.new(thickness * 0.6, walls.Height - 0.6, gate.Width), CFrame.lookAt(door, door + dir), Props.Colors.DarkWood, parent)
+				blocker.Material = Enum.Material.WoodPlanks
+			end
+			local label = gate.Label
+			if label then
+				floatingLabel(beam, if gate.Closed then label .. " (CLOSED)" else label, 2.5)
+			end
+		end
+		piece(cursor, length)
+		tower(length)
+	end
+
+	side("North", Vector3.new(x1, 0, z1), Vector3.new(x2, 0, z1))
+	side("South", Vector3.new(x1, 0, z2), Vector3.new(x2, 0, z2))
+	side("West", Vector3.new(x1, 0, z1), Vector3.new(x1, 0, z2))
+	side("East", Vector3.new(x2, 0, z1), Vector3.new(x2, 0, z2))
+end
+
+-- A wooden sign board facing south with text on it (e.g. "INN").
+local function buildSign(sign: WorldTypes.SignLayout, parent: Instance)
+	local width = sign.Width or 4
+	local board = makePart("Sign", Vector3.new(width, 0.9, 0.15), CFrame.new(Ground.at(sign.Position)), Props.Colors.DarkWood, parent)
+	board.Material = Enum.Material.Wood
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Back -- +Z: the side facing south, toward the camera
+	surface.CanvasSize = Vector2.new(width * 80, 72)
+	surface.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.Arcade
+	label.Text = sign.Text
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 215, 80)
+	label.Parent = surface
+end
+
 local function buildDecoration(d: WorldTypes.Decoration, parent: Instance)
 	-- Position is the bottom centre (Y = height above the ground), so
 	-- stand it on the ground and lift by half its height.
@@ -236,6 +362,14 @@ local function buildDecoration(d: WorldTypes.Decoration, parent: Instance)
 	part.CanCollide = d.CanCollide ~= false
 	part.CastShadow = part.CanCollide -- small things (flowers, glass) don't need shadows
 
+	-- Turned: around Y first (which way it points), then X and Z (leaning).
+	local turn = CFrame.new()
+	local rotation = d.Rotation
+	if rotation then
+		turn = CFrame.fromEulerAnglesYXZ(math.rad(rotation.X), math.rad(rotation.Y), math.rad(rotation.Z))
+		part.CFrame = CFrame.new(position) * turn
+	end
+
 	if d.Shape == "Ball" then
 		part.Shape = Enum.PartType.Ball
 	elseif d.Shape == "Cylinder" then
@@ -243,7 +377,7 @@ local function buildDecoration(d: WorldTypes.Decoration, parent: Instance)
 		-- (Size.X) becomes the height.
 		part.Shape = Enum.PartType.Cylinder
 		part.Size = Vector3.new(d.Size.Y, d.Size.X, d.Size.X)
-		part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+		part.CFrame = CFrame.new(position) * turn * CFrame.Angles(0, 0, math.rad(90))
 	end
 end
 
@@ -299,6 +433,12 @@ local function buildChest(chest: WorldTypes.ChestLayout, parent: Instance)
 	lid.Parent = model
 
 	model.Parent = parent
+
+	-- Streams as one piece, and has a fixed name so the client remembers
+	-- it was opened even when it streams back in as a fresh copy.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:SetAttribute(Config.WorldKeyAttribute, `chest {chest.Position.X},{chest.Position.Z}`)
+	CollectionService:AddTag(model, Config.ChestTag)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Open"
@@ -380,11 +520,17 @@ function WorldBuilder.build(world: WorldTypes.World): Folder
 
 	setLighting()
 	buildGround(world)
+	local highlands = world.Highlands
+	if highlands then
+		HighlandsBuilder.buildTerrain(highlands)
+	end
 	buildRoads(world)
 	-- New terrain can't be hit by rays straight away; wait until it can,
 	-- so Ground puts everything on the real surface (not buried in it).
-	local probe = world.Villages[1].Area.Center
-	Ground.waitUntilReady(probe.X, probe.Y, 10)
+	for _, village in world.Villages do
+		local probe = village.Area.Center
+		Ground.waitUntilReady(probe.X, probe.Y, 10)
+	end
 	buildBorders(world, scenery)
 	buildRiver(world, scenery)
 	buildRidge(world, scenery)
@@ -393,8 +539,19 @@ function WorldBuilder.build(world: WorldTypes.World): Folder
 		villageFolder.Name = village.Name
 		villageFolder.Parent = folder
 		paint(village.Area, Enum.Material.Grass, Enum.Material.LeafyGrass)
-		buildFence(village, villageFolder)
+		local walls = village.Walls
+		if walls then
+			buildWalls(village, walls, villageFolder)
+		else
+			buildFence(village, villageFolder)
+		end
 		WorldBuilder.buildDecorations(village.Decorations, villageFolder)
+		local signs = village.Signs
+		if signs then
+			for _, sign in signs do
+				buildSign(sign, villageFolder)
+			end
+		end
 		for _, chest in village.Chests do
 			buildChest(chest, villageFolder)
 		end
@@ -405,6 +562,9 @@ function WorldBuilder.build(world: WorldTypes.World): Folder
 	WorldBuilder.buildDecorations(world.Decorations, scenery)
 	for _, chest in world.LootChests do
 		buildChest(chest, scenery)
+	end
+	if highlands then
+		HighlandsBuilder.buildLandmarks(highlands, scenery)
 	end
 	return folder
 end

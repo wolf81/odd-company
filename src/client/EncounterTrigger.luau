@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Modules.Config)
+local WorldMemory = require(script.Parent.WorldMemory)
 
 local EncounterTrigger = {}
 
@@ -15,15 +16,25 @@ local enabled = true
 -- Per enemy model, since two Buildermans share an Id. Weak keys, so
 -- beaten (destroyed) enemies are forgotten.
 local lastTriggered: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- Touch connections per trigger, dropped when the trigger streams out.
+local connections: { [Instance]: RBXScriptConnection } = {}
 
 -- `onEncounter(enemyId, enemyModel)` is called once per touch, with a
 -- cooldown per enemy so one bump doesn't start several battles.
 function EncounterTrigger.start(onEncounter: (enemyId: string, enemyModel: Model) -> ())
 	local function watch(trigger: Instance)
-		if not trigger:IsA("BasePart") then
+		if not trigger:IsA("BasePart") or connections[trigger] then
 			return
 		end
-		trigger.Touched:Connect(function(hit: BasePart)
+		-- Already beaten, and just streamed back in: remove it again.
+		local owner = trigger.Parent
+		if owner and owner:IsA("Model") and WorldMemory.isDone(owner) then
+			task.defer(function()
+				owner:Destroy()
+			end)
+			return
+		end
+		connections[trigger] = trigger.Touched:Connect(function(hit: BasePart)
 			local character = Players.LocalPlayer.Character
 			if not enabled or not character or not hit:IsDescendantOf(character) then
 				return
@@ -52,6 +63,13 @@ function EncounterTrigger.start(onEncounter: (enemyId: string, enemyModel: Model
 		watch(trigger)
 	end
 	CollectionService:GetInstanceAddedSignal(Config.EnemyTriggerTag):Connect(watch)
+	CollectionService:GetInstanceRemovedSignal(Config.EnemyTriggerTag):Connect(function(trigger: Instance)
+		local connection = connections[trigger]
+		if connection then
+			connection:Disconnect()
+			connections[trigger] = nil
+		end
+	end)
 end
 
 -- The battle (step 3) turns triggers off while a fight is running.

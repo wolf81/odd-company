@@ -27,6 +27,9 @@ export type Decoration = {
 	Material: Enum.Material?, -- default SmoothPlastic
 	Transparency: number?, -- default 0 (e.g. 0.2 for window glass)
 	CanCollide: boolean?, -- default true; false for paths, flowers, leaves
+	-- Turned this many degrees: around Y first (which way it points), then
+	-- X and Z (leaning). E.g. palm leaves, crystals, branches.
+	Rotation: Vector3?,
 }
 
 export type AllyPlacement = {
@@ -60,6 +63,30 @@ export type FixedEnemy = {
 	Group: string?,
 }
 
+-- A gateway in a town wall. Offset is from the middle of that side (along
+-- X for the North and South walls, along Z for West and East). A Closed
+-- gate is blocked by a wooden door. Label is shown above the gateway.
+export type WallGate = {
+	Side: Side,
+	Offset: number,
+	Width: number,
+	Label: string?,
+	Closed: boolean?,
+}
+
+-- A stone wall with towers around a town, instead of a wooden fence.
+export type TownWalls = {
+	Height: number,
+	Gates: { WallGate },
+}
+
+-- A sign board with text (e.g. "INN" over a door), facing south.
+export type SignLayout = {
+	Text: string,
+	Position: Vector3, -- middle of the board; Y = height above the ground
+	Width: number?, -- default 4
+}
+
 -- A village: a safe area (no random fights) where you restart after
 -- losing a battle.
 export type Village = {
@@ -72,6 +99,48 @@ export type Village = {
 	Shops: { ShopLayout },
 	-- A low wooden fence around the edge, with a gate gap in these sides.
 	FenceGates: { string }?, -- "North", "South", "East" or "West"
+	-- Towns have stone walls instead of a fence (FenceGates is then ignored).
+	Walls: TownWalls?,
+	Signs: { SignLayout }?,
+}
+
+-- The highlands: the hub town and the lands around it, north of the
+-- first world. Their ground is made of hills generated from these areas
+-- (src/shared/World/Highlands.luau): flat-ish where you can walk, steep
+-- hills everywhere else, so the lands only connect through the hub.
+export type Biome = "Grass" | "Desert" | "Jungle" | "Snow" | "Tundra"
+
+-- Water sits in a dip; Glacier and Ice are flat, frozen patches.
+export type PondKind = "Water" | "Glacier" | "Ice"
+
+export type Pond = {
+	Center: Vector2,
+	Radius: number,
+	Kind: PondKind,
+}
+
+export type Land = {
+	Key: string, -- short name for code, e.g. "Desert"
+	Name: string?, -- shown on its signpost, e.g. "SUNBAKED DUNES"
+	Biome: Biome, -- how its ground looks
+	Areas: { Rect }, -- where you can walk
+	-- No wobbly edges: for places with walls or that are built separately
+	-- (the hub, the first world).
+	StraightEdges: boolean?,
+	-- A road (X, Z points), always flat, walkable and safe from random
+	-- fights. In a land with a boss, the last point is the camp: a flat
+	-- clearing where the boss will wait.
+	Path: { Vector2 }?,
+	Ponds: { Pond }?,
+	Boss: string?, -- who will wait at the camp (bosses come later)
+	Pool: { EncounterOption }?, -- random fights here; nil = none
+}
+
+export type Highlands = {
+	-- The area whose terrain is generated (outside the first world).
+	Bounds: { MinX: number, MinZ: number, MaxX: number, MaxZ: number },
+	Lands: { Land },
+	PathWidth: number,
 }
 
 -- One possible random fight: these enemies together, picked with this
@@ -106,6 +175,10 @@ export type World = {
 	River: { Z: number, Width: number, BridgeX: number, BridgeWidth: number },
 	-- A rocky ridge running east-west with one gap (the forest gate).
 	Ridge: { Z: number, Thickness: number, Height: number, GapX: number, GapWidth: number },
+
+	-- A gap in the north border where a road leads on to the highlands.
+	NorthPass: { X: number, Width: number }?,
+	Highlands: Highlands?,
 
 	Villages: { Village },
 	StartVillage: string, -- Name of the village where the game starts

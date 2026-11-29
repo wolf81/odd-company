@@ -32,7 +32,8 @@ local enemiesFolder = makeFolder("Enemies", worldFolder)
 for _, placement in World.FixedEnemies do
 	local data = Enemies[placement.Id]
 	if data then
-		EnemyBuilder.spawn(data, Ground.at(placement.Position), enemiesFolder, placement.Group)
+		local model = EnemyBuilder.spawn(data, Ground.at(placement.Position), enemiesFolder, placement.Group)
+		model:SetAttribute(Config.WorldKeyAttribute, `enemy {placement.Position.X},{placement.Position.Z}`)
 	else
 		warn(`[Main] unknown enemy "{placement.Id}"`)
 	end
@@ -67,6 +68,7 @@ local function onCharacterAdded(character: Model)
 		humanoid.UseJumpPower = true
 		humanoid.JumpPower = 0
 	end
+	humanoid.MaxSlopeAngle = Config.MaxSlopeAngle
 
 	-- Wait one frame so the avatar's accessories are attached before we
 	-- measure its height for placement.
